@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -467,7 +467,7 @@ describe("Written100 给定标注工程", () => {
 function withFixtures(run: (directory: string) => void) {
   const directory = mkdtempSync(join(tmpdir(), "satb-written-case-"));
   try {
-    run(directory);
+    run(realpathSync(directory));
   } finally {
     const target = resolve(directory);
     if (dirname(target) !== resolve(tmpdir()) || !basename(target).startsWith("satb-written-case-")) {
