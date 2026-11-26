@@ -41,10 +41,12 @@
 
 ## 快速开始
 
+macOS 安装包支持 Apple 芯片和 Intel Mac。打开 DMG 后，将 SATB Master 拖入「应用程序」。此 fork 的构建使用临时签名，未经 Apple 公证，首次打开时可能需要在「系统设置 → 隐私与安全性」中确认。[下载 macOS 版](https://github.com/iWangJiaxiang/SATB-Master/releases/latest)
+
 ### 环境要求
 - Node.js `>= 20`（推荐 22+）
 - npm `>= 10`
-- Windows 10/11 x64（桌面端打包目标）
+- Windows 10/11 x64 或 macOS（Apple 芯片 / Intel）
 
 ### 安装与启动开发模式
 
@@ -62,7 +64,7 @@ npm run dev
 npm run dev:tools
 ```
 
-### 测试、构建与 Windows 打包
+### 测试、构建与桌面端打包
 
 ```powershell
 # 类型检查（Renderer + Electron 主进程）
@@ -80,6 +82,9 @@ npm run e2e:desktop:local
 # 打包 Windows 免安装目录 / NSIS x64 安装程序
 npm run pack:win
 npm run dist:win
+
+# 在 macOS 上打包通用 DMG，输出至 release/
+npm run dist:mac
 ```
 
 > `npm run pack:win` 输出免安装目录至 `release/`；`npm run dist:win` 输出 Windows x64 安装程序至 `release-installer/`。

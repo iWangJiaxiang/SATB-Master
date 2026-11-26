@@ -1,0 +1,80 @@
+name: macOS release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check tag matches the application version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+      - name: Verify and launch the application from the DMG
+        run: |
+          mount="$RUNNER_TEMP/mounted-dmg"
+          app="$RUNNER_TEMP/SATB Master.app"
+          mkdir "$mount"
+          hdiutil attach release/*.dmg -readonly -nobrowse -mountpoint "$mount"
+          ditto "$mount/SATB Master.app" "$app"
+          hdiutil detach "$mount"
+          executable="$app/Contents/MacOS/SATB Master"
+          lipo -verify_arch arm64 x86_64 "$executable"
+          codesign --verify --deep --strict "$app"
+          (cd "$app/Contents/Resources/soundfonts" && shasum -a 256 -c default.sf2.sha256)
+          "$executable" --remote-debugging-port=9222 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do
+            if curl -fsS http://localhost:9222/json/list | jq -e 'any(.[]; .type == "page" and .title == "SATB Master" and (.url | endswith("/dist/index.html")))'; then
+              exit 0
+            fi
+            kill -0 "$app_pid"
+            sleep 1
+          done
+          exit 1
+      - name: Calculate SHA-256
+        working-directory: release
+        run: shasum -a 256 *.dmg > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            release/*.dmg
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+      - name: Publish macOS download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" *.dmg SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "SATB Master ${GITHUB_REF_NAME} · macOS" \
+            --notes '通用 DMG 适用于 Apple 芯片和 Intel Mac。打开 DMG，将 SATB Master 拖入「应用程序」。此版本使用临时签名，未经 Apple 公证。'
