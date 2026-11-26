@@ -34,7 +34,7 @@ jobs:
           ditto "$mount/SATB Master.app" "$app"
           hdiutil detach "$mount"
           executable="$app/Contents/MacOS/SATB Master"
-          lipo -verify_arch arm64 x86_64 "$executable"
+          lipo "$executable" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$app"
           (cd "$app/Contents/Resources/soundfonts" && shasum -a 256 -c default.sf2.sha256)
           "$executable" --remote-debugging-port=9222 &
